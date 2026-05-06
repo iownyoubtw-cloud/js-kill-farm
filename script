@@ -1,0 +1,569 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local PathfindingService = game:GetService("PathfindingService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+
+local guiParent = CoreGui:FindFirstChild("RobloxGui") and CoreGui or LocalPlayer:WaitForChild("PlayerGui")
+if guiParent:FindFirstChild("JJS_AutoFarmGui") then
+    guiParent.JJS_AutoFarmGui:Destroy()
+end
+
+-- ================================
+-- 🎨 PREMIUM GUI SETUP
+-- ================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "JJS_AutoFarmGui"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = guiParent
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 540, 0, 360)
+MainFrame.Position = UDim2.new(0.5, -270, 0.5, -180)
+MainFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 14)
+UICorner.Parent = MainFrame
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(120, 80, 255)
+MainStroke.Thickness = 2
+MainStroke.Transparency = 0.2
+MainStroke.Parent = MainFrame
+
+local MainGradient = Instance.new("UIGradient")
+MainGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(180, 180, 220))
+})
+MainGradient.Rotation = 45
+MainGradient.Parent = MainFrame
+
+-- Top Bar
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 50)
+TopBar.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+TopBar.BackgroundTransparency = 0.3
+TopBar.BorderSizePixel = 0
+TopBar.Parent = MainFrame
+
+local TopCorner = Instance.new("UICorner")
+TopCorner.CornerRadius = UDim.new(0, 14)
+TopCorner.Parent = TopBar
+
+local TopFiller = Instance.new("Frame")
+TopFiller.Size = UDim2.new(1, 0, 0, 10)
+TopFiller.Position = UDim2.new(0, 0, 1, -10)
+TopFiller.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+TopFiller.BackgroundTransparency = 0.3
+TopFiller.BorderSizePixel = 0
+TopFiller.Parent = TopBar
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -30, 1, 0)
+Title.Position = UDim2.new(0, 20, 0, 0)
+Title.Text = "🔮 JJS AUTOMATION PRO (K to Toggle)"
+Title.Font = Enum.Font.GothamBlack
+Title.TextSize = 18
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.BackgroundTransparency = 1
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = TopBar
+
+local TitleGradient = Instance.new("UIGradient")
+TitleGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 100, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(100, 200, 255))
+})
+TitleGradient.Parent = Title
+
+-- UI Dragging
+local dragging, dragInput, dragStart, startPos
+TopBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+TopBar.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.K then
+        MainFrame.Visible = not MainFrame.Visible
+    end
+end)
+
+-- Layout Containers
+local ToggleContainer = Instance.new("Frame")
+ToggleContainer.Size = UDim2.new(0.45, 0, 1, -70)
+ToggleContainer.Position = UDim2.new(0, 20, 0, 65)
+ToggleContainer.BackgroundTransparency = 1
+ToggleContainer.Parent = MainFrame
+
+local ToggleLayout = Instance.new("UIListLayout")
+ToggleLayout.Padding = UDim.new(0, 10)
+ToggleLayout.Parent = ToggleContainer
+
+local PlayerContainer = Instance.new("Frame")
+PlayerContainer.Size = UDim2.new(0.5, -30, 1, -70)
+PlayerContainer.Position = UDim2.new(0.5, 10, 0, 65)
+PlayerContainer.BackgroundTransparency = 1
+PlayerContainer.Parent = MainFrame
+
+local PlayerTitle = Instance.new("TextLabel")
+PlayerTitle.Size = UDim2.new(1, 0, 0, 20)
+PlayerTitle.Text = "MANUAL TARGETING"
+PlayerTitle.Font = Enum.Font.GothamBlack
+PlayerTitle.TextSize = 13
+PlayerTitle.TextColor3 = Color3.fromRGB(180, 180, 200)
+PlayerTitle.BackgroundTransparency = 1
+PlayerTitle.TextXAlignment = Enum.TextXAlignment.Left
+PlayerTitle.Parent = PlayerContainer
+
+local ScrollFrame = Instance.new("ScrollingFrame")
+ScrollFrame.Size = UDim2.new(1, 0, 1, -30)
+ScrollFrame.Position = UDim2.new(0, 0, 0, 30)
+ScrollFrame.BackgroundTransparency = 1
+ScrollFrame.BorderSizePixel = 0
+ScrollFrame.ScrollBarThickness = 4
+ScrollFrame.ScrollBarImageColor3 = Color3.fromRGB(150, 100, 255)
+ScrollFrame.Parent = PlayerContainer
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Padding = UDim.new(0, 8)
+UIListLayout.Parent = ScrollFrame
+
+-- Animation Helper
+local function addHoverAnimation(btn, stroke, defaultColor, hoverColor, defaultStroke, hoverStroke)
+    btn.MouseEnter:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = hoverColor}):Play()
+        TweenService:Create(stroke, TweenInfo.new(0.2), {Color = hoverStroke}):Play()
+    end)
+    btn.MouseLeave:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = defaultColor}):Play()
+        TweenService:Create(stroke, TweenInfo.new(0.2), {Color = defaultStroke}):Play()
+    end)
+end
+
+local function createToggle(text, parent)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 45)
+    local defaultColor = Color3.fromRGB(30, 30, 40)
+    btn.BackgroundColor3 = defaultColor
+    btn.Text = text
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 15
+    btn.TextColor3 = Color3.fromRGB(220, 220, 220)
+    btn.AutoButtonColor = false
+    btn.Parent = parent
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = btn
+    
+    local stroke = Instance.new("UIStroke")
+    local defaultStroke = Color3.fromRGB(60, 60, 80)
+    stroke.Color = defaultStroke
+    stroke.Thickness = 1.5
+    stroke.Parent = btn
+    
+    addHoverAnimation(btn, stroke, defaultColor, Color3.fromRGB(40, 40, 55), defaultStroke, Color3.fromRGB(150, 100, 255))
+    
+    return btn
+end
+
+local AutoFarmToggle = createToggle("⚡ Auto Farm: OFF", ToggleContainer)
+local AutoAttackToggle = createToggle("⚔️ Auto Attack: OFF", ToggleContainer)
+local AutoBurstToggle = createToggle("🔥 Auto Burst: OFF", ToggleContainer)
+local SkyModeToggle = createToggle("☁️ Sky Mode: OFF", ToggleContainer)
+
+-- ================================
+-- ⚙️ LOGIC & EXPLOIT CORE
+-- ================================
+local isAutoFarming = false
+local isAutoBursting = false
+local isAutoAttacking = false
+local isSkyMode = false
+
+local manualTarget = nil
+local currentFarmTarget = nil
+local connection = nil
+local lastAttackTime = 0
+local skillCycle = 1
+
+local function isMouseOverGui()
+    if not MainFrame.Visible then return false end
+    local mousePos = UserInputService:GetMouseLocation()
+    local pos = MainFrame.AbsolutePosition
+    local size = MainFrame.AbsoluteSize
+    if mousePos.X >= pos.X - 10 and mousePos.X <= pos.X + size.X + 10 and mousePos.Y >= pos.Y - 40 and mousePos.Y <= pos.Y + size.Y + 40 then
+        return true
+    end
+    return false
+end
+
+local function simulateAttack()
+    if isMouseOverGui() then return end
+    
+    local now = tick()
+    if now - lastAttackTime > 0.08 then
+        lastAttackTime = now
+        task.spawn(function()
+            local cam = workspace.CurrentCamera
+            local center = cam and cam.ViewportSize / 2 or Vector2.new(500, 500)
+            
+            VirtualInputManager:SendMouseButtonEvent(center.X, center.Y, 0, true, game, 0)
+            task.wait(0.02)
+            VirtualInputManager:SendMouseButtonEvent(center.X, center.Y, 0, false, game, 0)
+            
+            if math.random(1, 6) == 1 then
+                local keyCodes = {Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four}
+                local key = keyCodes[skillCycle]
+                VirtualInputManager:SendKeyEvent(true, key, false, game)
+                task.wait(0.05)
+                VirtualInputManager:SendKeyEvent(false, key, false, game)
+                skillCycle = skillCycle + 1
+                if skillCycle > 4 then skillCycle = 1 end
+            end
+        end)
+    end
+end
+
+local function getClosestPlayer()
+    local closestDist = math.huge
+    local closestPlayer = nil
+    local myChar = LocalPlayer.Character
+    if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return nil end
+    local myPos = myChar.HumanoidRootPart.Position
+    
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local targetHrp = player.Character.HumanoidRootPart
+            local dist = (targetHrp.Position - myPos).Magnitude
+            local hum = player.Character:FindFirstChild("Humanoid")
+            if hum and hum.Health > 0 and dist < closestDist then
+                closestDist = dist
+                closestPlayer = player
+            end
+        end
+    end
+    return closestPlayer
+end
+
+local function startLogic()
+    if connection then connection:Disconnect() end
+    
+    local waypoints = {}
+    local currentWaypointIndex = 1
+    local isComputingPath = false
+    local lastPathComputeTime = 0
+    local PATH_RECOMPUTE_COOLDOWN = 0.5
+    local stuckFlyTimer = 0
+    local lastBurstTime = 0
+    
+    local function cleanupChar()
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            local hrp = char.HumanoidRootPart
+            if hrp:FindFirstChild("AntiGravityVelocity") then hrp.AntiGravityVelocity:Destroy() end
+        end
+    end
+    cleanupChar()
+    
+    if not isAutoFarming and not manualTarget then return end
+    
+    local char = LocalPlayer.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        local hrp = char.HumanoidRootPart
+        local bv = Instance.new("BodyVelocity")
+        bv.Name = "AntiGravityVelocity"
+        bv.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+        bv.Velocity = Vector3.new(0, 0, 0)
+        bv.Parent = hrp
+    end
+    
+    connection = RunService.RenderStepped:Connect(function(deltaTime)
+        local myChar = LocalPlayer.Character
+        if not myChar or not myChar:FindFirstChild("HumanoidRootPart") or not myChar:FindFirstChild("Humanoid") then return end
+        
+        local myHrp = myChar.HumanoidRootPart
+        local myHum = myChar.Humanoid
+        
+        if isAutoBursting then
+            local now = tick()
+            if now - lastBurstTime > 1.0 then
+                lastBurstTime = now
+                task.spawn(function()
+                    VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.D, false, game)
+                    task.wait(0.02)
+                    VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Q, false, game)
+                    task.wait(0.1)
+                    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Q, false, game)
+                    task.wait(0.02)
+                    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.D, false, game)
+                end)
+            end
+        end
+
+        local targetPlayer = manualTarget
+        
+        if isAutoFarming then
+            if currentFarmTarget and currentFarmTarget.Parent and currentFarmTarget.Character and currentFarmTarget.Character:FindFirstChild("Humanoid") and currentFarmTarget.Character.Humanoid.Health > 0 then
+                targetPlayer = currentFarmTarget
+            else
+                currentFarmTarget = getClosestPlayer()
+                targetPlayer = currentFarmTarget
+            end
+        else
+            currentFarmTarget = nil
+        end
+        
+        if not targetPlayer or not targetPlayer.Character or not targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            return
+        end
+        
+        local tHum = targetPlayer.Character:FindFirstChild("Humanoid")
+        if not tHum or tHum.Health <= 0 then return end
+        
+        local targetHrp = targetPlayer.Character.HumanoidRootPart
+        
+        -- TELEPORT LOGIC
+        local destinationCFrame
+        if isSkyMode then
+            local targetY = targetHrp.Position.Y - 3.0
+            local currentY = myHrp.Position.Y
+            local newY = math.min(currentY, targetY)
+            local underPos = Vector3.new(targetHrp.Position.X, newY, targetHrp.Position.Z)
+            destinationCFrame = CFrame.lookAt(underPos, targetHrp.Position)
+        else
+            destinationCFrame = targetHrp.CFrame * CFrame.new(0, 0, 3.2)
+        end
+        
+        local distance = (myHrp.Position - destinationCFrame.Position).Magnitude
+        
+        if distance > 10 then
+            stuckFlyTimer = stuckFlyTimer + deltaTime
+            if stuckFlyTimer > 5 then
+                -- ANTI-TRAPPED: Teleport to the safe center of the map instead of dying
+                myHrp.CFrame = CFrame.new(0, 200, 0)
+                stuckFlyTimer = 0
+                return
+            end
+            
+            local directDir = (destinationCFrame.Position - myHrp.Position)
+            local rayParams = RaycastParams.new()
+            rayParams.FilterDescendantsInstances = {myChar, targetPlayer.Character}
+            rayParams.FilterType = Enum.RaycastFilterType.Exclude
+            
+            local hasLineOfSight = not workspace:Raycast(myHrp.Position, directDir, rayParams)
+            local destinationPos = destinationCFrame.Position
+            
+            if not hasLineOfSight then
+                local now = tick()
+                if now - lastPathComputeTime > PATH_RECOMPUTE_COOLDOWN and not isComputingPath then
+                    isComputingPath = true
+                    lastPathComputeTime = now
+                    task.spawn(function()
+                        local path = PathfindingService:CreatePath({AgentRadius=3, AgentHeight=5, AgentCanJump=true, WaypointSpacing=4})
+                        local success, _ = pcall(function() path:ComputeAsync(myHrp.Position, targetHrp.Position) end)
+                        if success and path.Status == Enum.PathStatus.Success then
+                            waypoints = path:GetWaypoints()
+                            currentWaypointIndex = 2
+                        else
+                            waypoints = {}
+                        end
+                        isComputingPath = false
+                    end)
+                end
+                
+                if #waypoints > 0 and currentWaypointIndex <= #waypoints then
+                    local wpPos = waypoints[currentWaypointIndex].Position
+                    destinationPos = wpPos + Vector3.new(0, 4, 0)
+                    local horizontalDist = Vector2.new(destinationPos.X - myHrp.Position.X, destinationPos.Z - myHrp.Position.Z).Magnitude
+                    if horizontalDist < 4 then
+                        currentWaypointIndex = currentWaypointIndex + 1
+                    end
+                end
+            end
+            
+            local flySpeed = 1.5
+            local dir = (destinationPos - myHrp.Position)
+            local distToDest = dir.Magnitude
+            
+            if distToDest > 1.5 then
+                local step = math.min(flySpeed * (deltaTime * 60), distToDest)
+                local newPos = myHrp.Position + (dir.Unit * step)
+                local lookPos = Vector3.new(destinationPos.X, newPos.Y, destinationPos.Z)
+                if (lookPos - newPos).Magnitude > 0.1 then
+                    myHrp.CFrame = CFrame.lookAt(newPos, lookPos)
+                else
+                    myHrp.CFrame = CFrame.new(newPos) * myHrp.CFrame.Rotation
+                end
+            end
+        else
+            stuckFlyTimer = 0
+            myHrp.CFrame = destinationCFrame
+            
+            if isAutoAttacking and (isAutoFarming or manualTarget) then
+                simulateAttack()
+            end
+        end
+        
+        local bv = myHrp:FindFirstChild("AntiGravityVelocity")
+        if bv then
+            if isSkyMode and distance <= 10 then
+                bv.Velocity = Vector3.new(0, 75, 0)
+            else
+                bv.Velocity = Vector3.new(0, 0, 0)
+            end
+        end
+    end)
+end
+
+-- ================================
+-- 🖱️ UI INTERACTION
+-- ================================
+AutoFarmToggle.MouseButton1Click:Connect(function()
+    isAutoFarming = not isAutoFarming
+    manualTarget = nil
+    currentFarmTarget = nil
+    if isAutoFarming then
+        AutoFarmToggle.Text = "⚡ Auto Farm: ON"
+        AutoFarmToggle.TextColor3 = Color3.fromRGB(150, 255, 150)
+    else
+        AutoFarmToggle.Text = "⚡ Auto Farm: OFF"
+        AutoFarmToggle.TextColor3 = Color3.fromRGB(255, 100, 100)
+    end
+    startLogic()
+end)
+
+AutoAttackToggle.MouseButton1Click:Connect(function()
+    isAutoAttacking = not isAutoAttacking
+    if isAutoAttacking then
+        AutoAttackToggle.Text = "⚔️ Auto Attack: ON"
+        AutoAttackToggle.TextColor3 = Color3.fromRGB(255, 200, 100)
+    else
+        AutoAttackToggle.Text = "⚔️ Auto Attack: OFF"
+        AutoAttackToggle.TextColor3 = Color3.fromRGB(255, 150, 100)
+    end
+end)
+
+AutoBurstToggle.MouseButton1Click:Connect(function()
+    isAutoBursting = not isAutoBursting
+    if isAutoBursting then
+        AutoBurstToggle.Text = "🔥 Auto Burst: ON"
+        AutoBurstToggle.TextColor3 = Color3.fromRGB(150, 255, 255)
+    else
+        AutoBurstToggle.Text = "🔥 Auto Burst: OFF"
+        AutoBurstToggle.TextColor3 = Color3.fromRGB(100, 200, 255)
+    end
+end)
+
+SkyModeToggle.MouseButton1Click:Connect(function()
+    isSkyMode = not isSkyMode
+    if isSkyMode then
+        SkyModeToggle.Text = "☁️ Sky Mode: ON"
+        SkyModeToggle.TextColor3 = Color3.fromRGB(255, 150, 255)
+    else
+        SkyModeToggle.Text = "☁️ Sky Mode: OFF"
+        SkyModeToggle.TextColor3 = Color3.fromRGB(200, 200, 200)
+    end
+end)
+
+local function updatePlayerList()
+    for _, child in ipairs(ScrollFrame:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+    
+    local stopBtn = Instance.new("TextButton")
+    stopBtn.Size = UDim2.new(1, 0, 0, 40)
+    stopBtn.Text = "🛑 Stop Manual Target"
+    stopBtn.Font = Enum.Font.GothamBold
+    stopBtn.TextSize = 13
+    local defaultColor = Color3.fromRGB(160, 40, 40)
+    stopBtn.BackgroundColor3 = defaultColor
+    stopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    stopBtn.AutoButtonColor = false
+    local c1 = Instance.new("UICorner"); c1.CornerRadius = UDim.new(0, 8); c1.Parent = stopBtn
+    
+    local s1 = Instance.new("UIStroke")
+    local defaultS1 = Color3.fromRGB(100, 20, 20)
+    s1.Color = defaultS1
+    s1.Thickness = 1.5
+    s1.Parent = stopBtn
+    addHoverAnimation(stopBtn, s1, defaultColor, Color3.fromRGB(200, 50, 50), defaultS1, Color3.fromRGB(255, 100, 100))
+    
+    stopBtn.Parent = ScrollFrame
+    stopBtn.MouseButton1Click:Connect(function()
+        manualTarget = nil
+        currentFarmTarget = nil
+        if not isAutoFarming then startLogic() end
+    end)
+    
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            local btn = Instance.new("TextButton")
+            btn.Size = UDim2.new(1, 0, 0, 40)
+            btn.Text = "🎯 " .. player.Name
+            btn.Font = Enum.Font.GothamBold
+            btn.TextSize = 13
+            local dColor = Color3.fromRGB(35, 35, 45)
+            btn.BackgroundColor3 = dColor
+            btn.TextColor3 = Color3.fromRGB(220, 220, 220)
+            btn.AutoButtonColor = false
+            local c2 = Instance.new("UICorner"); c2.CornerRadius = UDim.new(0, 8); c2.Parent = btn
+            
+            local s2 = Instance.new("UIStroke")
+            local dS2 = Color3.fromRGB(60, 60, 80)
+            s2.Color = dS2
+            s2.Thickness = 1.5
+            s2.Parent = btn
+            addHoverAnimation(btn, s2, dColor, Color3.fromRGB(45, 45, 60), dS2, Color3.fromRGB(100, 200, 255))
+            
+            btn.Parent = ScrollFrame
+            btn.MouseButton1Click:Connect(function()
+                if not isAutoFarming then
+                    manualTarget = player
+                    startLogic()
+                end
+            end)
+        end
+    end
+    ScrollFrame.CanvasSize = UDim2.new(0, 0, 0, UIListLayout.AbsoluteContentSize.Y + (UIListLayout.Padding.Offset * #ScrollFrame:GetChildren()))
+end
+
+Players.PlayerAdded:Connect(updatePlayerList)
+Players.PlayerRemoving:Connect(updatePlayerList)
+updatePlayerList()
+
+LocalPlayer.CharacterAdded:Connect(function()
+    if isAutoFarming or manualTarget then
+        task.wait(1.5)
+        startLogic()
+    end
+end)
+
